@@ -1,4 +1,4 @@
-name: Build Geode Mod
+name: Build Geode Mod (Android)
 
 on:
   workflow_dispatch:
@@ -12,29 +12,20 @@ jobs:
       fail-fast: false
       matrix:
         config:
-        - name: Windows
-          os: windows-latest
-          
-        - name: macOS
-          os: macos-latest
-
-        - name: iOS
-          os: macos-latest
-          target: iOS
-
         - name: Android32
-          os: ubuntu-latest
           target: Android32
 
         - name: Android64
-          os: ubuntu-latest
           target: Android64
-          
+
     name: ${{ matrix.config.name }}
-    runs-on: ${{ matrix.config.os }}
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v6
+
+      - name: Apply Argon v2 migration
+        run: git apply patches/argon-v2.patch
 
       - name: Build the mod
         uses: geode-sdk/build-geode-mod@main
@@ -43,7 +34,7 @@ jobs:
           export-pdb: true
           export-symbols: true
           target: ${{ matrix.config.target }}
-          build-config: ${{ matrix.config.name == 'Windows' && 'RelWithDebInfo' || 'Release' }}
+          build-config: Release
 
   package:
     name: Package builds
@@ -56,5 +47,5 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Build Output
+          name: Android Build Output
           path: ${{ steps.build.outputs.build-output }}
