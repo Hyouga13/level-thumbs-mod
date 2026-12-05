@@ -33,6 +33,9 @@ jobs:
       - name: Apply geode::TextInput migration
         run: git apply patches/textinput-2209.patch
 
+      - name: Apply Geode 6 API migration (batch B)
+        run: git apply patches/batch-2209-b.patch
+
       - name: Fetch Argon v2 headers
         run: |
           git clone --depth 1 --branch v2.0.0-beta.1 https://github.com/GlobedGD/argon.git argon-src
