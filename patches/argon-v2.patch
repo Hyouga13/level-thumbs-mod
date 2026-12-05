@@ -1,0 +1,72 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a168297..9482cf1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -21,10 +21,6 @@ endif()
+ 
+ add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
+ 
+-# add argon 
+-CPMAddPackage("gh:GlobedGD/argon@1.5.1")
+-target_link_libraries(${PROJECT_NAME} argon)
+-
+ # read version from mod.json and set as define
+ file(READ "${CMAKE_CURRENT_SOURCE_DIR}/mod.json" MOD_JSON_CONTENTS)
+ string(JSON MOD_VERSION GET "${MOD_JSON_CONTENTS}" version)
+diff --git a/mod.json b/mod.json
+index 3c9645c..944e972 100644
+--- a/mod.json
++++ b/mod.json
+@@ -168,6 +168,7 @@
+     },
+     "dependencies": {
+         "geode.node-ids": ">=1.7.1",
++        "dankmeme.argon": ">=2.0.0",
+         "prevter.imageplus": ">=1.0.0",
+         "eclipse.eclipse-menu": {
+             "version": ">=1.9.2",
+diff --git a/src/layers/ThumbnailPopup.cpp b/src/layers/ThumbnailPopup.cpp
+index 51b6a4e..7cd72f1 100644
+--- a/src/layers/ThumbnailPopup.cpp
++++ b/src/layers/ThumbnailPopup.cpp
+@@ -1,6 +1,6 @@
+ #include "ThumbnailPopup.hpp"
+ #include <chrono>
+-#include <argon/argon.hpp>
++#include <dankmeme.argon/argon.hpp>
+ #include <fmt/format.h>
+ #include <Geode/Geode.hpp>
+ #include <Geode/cocos/textures/CCTextureCache.h>
+diff --git a/src/managers/AuthManager.cpp b/src/managers/AuthManager.cpp
+index 9352077..9cec1b4 100644
+--- a/src/managers/AuthManager.cpp
++++ b/src/managers/AuthManager.cpp
+@@ -4,7 +4,7 @@
+ #include <Geode/Result.hpp>
+ #include <matjson.hpp>
+ #include <string>
+-#include <argon/argon.hpp>
++#include <dankmeme.argon/argon.hpp>
+ #include <Geode/modify/AccountHelpLayer.hpp>
+ #include <Geode/ui/Notification.hpp>
+ #include <Geode/utils/web.hpp>
+@@ -340,7 +340,7 @@ AuthManager::LoginFuture AuthManager::login() {
+             co_return Err("Incompatible Geometry Dash server URL: <cr>{}</c> (expected <cy>{}</c>)", data->serverUrl, m_serverMetadata->gdBaseUrl);
+         }
+ 
+-        GEODE_CO_UNWRAP(argon::setServerUrl(m_serverMetadata->argonBaseUrl));
++        argon::overrideArgonServer(m_serverMetadata->argonBaseUrl);
+     }
+ 
+     auto argonRes = co_await argon::startAuth(data.value());
+diff --git a/src/managers/AuthManager.hpp b/src/managers/AuthManager.hpp
+index 1f1663d..f79df70 100644
+--- a/src/managers/AuthManager.hpp
++++ b/src/managers/AuthManager.hpp
+@@ -1,5 +1,5 @@
+ #pragma once
+-#include <argon/argon.hpp>
++#include <dankmeme.argon/argon.hpp>
+ #include <Geode/Geode.hpp>
+ #include <Geode/utils/web.hpp>
+ #include "SettingsManager.hpp"
