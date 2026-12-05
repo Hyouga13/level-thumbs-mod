@@ -45,7 +45,7 @@ jobs:
           mkdir -p argon-headers
           cp -r argon-src/include argon-headers/dankmeme.argon
 
-      - name: Update dependencies
+      - name: Update dependencies and link settings
         run: |
           python3 - <<'EOF'
           import json, collections, re
@@ -59,16 +59,20 @@ jobs:
           deps["dankmeme.argon"] = ">=2.0.0"
           open(p, "w", encoding="utf-8", newline="\n").write(json.dumps(d, indent="    ", ensure_ascii=False) + "\n")
 
-          # CMakeLists.txt: Argon is not on the index yet, so declare it as external (exact version syntax) and expose its headers
+          # CMakeLists.txt:
+          #  - Argon is not on the index yet, so declare it as external (exact version syntax) and expose its headers
+          #  - Argon's functions are provided at runtime by the Argon mod, not linked here, so allow them to stay unresolved
           p = "CMakeLists.txt"
           s = open(p, encoding="utf-8").read()
           s = re.sub(r"setup_geode_mod\(\$\{PROJECT_NAME\}.*\)",
                      "setup_geode_mod(${PROJECT_NAME} EXTERNALS geode.node-ids:1.7.1 dankmeme.argon:2.0.0)", s)
           s = s.replace("setup_geode_mod(",
-                        "target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/argon-headers)\n\nsetup_geode_mod(", 1)
+                        "target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/argon-headers)\n"
+                        "target_link_options(${PROJECT_NAME} PRIVATE -Wl,--unresolved-symbols=ignore-all)\n\n"
+                        "setup_geode_mod(", 1)
           open(p, "w", encoding="utf-8", newline="\n").write(s)
           EOF
-          tail -6 CMakeLists.txt
+          tail -8 CMakeLists.txt
 
       - name: Build the mod
         uses: geode-sdk/build-geode-mod@main
