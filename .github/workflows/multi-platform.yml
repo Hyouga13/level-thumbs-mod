@@ -1,4 +1,4 @@
-name: Build Geode Mod (Android)
+name: Build Geode Mod (Windows + Android)
 
 on:
   workflow_dispatch:
@@ -12,14 +12,27 @@ jobs:
       fail-fast: false
       matrix:
         config:
+        - name: Windows
+          os: windows-latest
+          build-config: RelWithDebInfo
+
         - name: Android32
+          os: ubuntu-latest
           target: Android32
+          build-config: Release
 
         - name: Android64
+          os: ubuntu-latest
           target: Android64
+          build-config: Release
 
     name: ${{ matrix.config.name }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.config.os }}
+
+    # bash everywhere so the same scripts run on Linux and Windows (Git Bash)
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - uses: actions/checkout@v6
@@ -50,7 +63,7 @@ jobs:
 
       - name: Update mod.json and CMake for vendored Argon
         run: |
-          python3 - <<'EOF'
+          $(command -v python3 || command -v python) - <<'EOF'
           import json, collections, re
 
           # mod.json: Argon is no longer a runtime dependency, it lives inside this mod now
@@ -89,7 +102,7 @@ jobs:
           export-pdb: true
           export-symbols: true
           target: ${{ matrix.config.target }}
-          build-config: Release
+          build-config: ${{ matrix.config.build-config }}
 
   package:
     name: Package builds
@@ -102,5 +115,5 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Android Build Output
+          name: Build Output
           path: ${{ steps.build.outputs.build-output }}
