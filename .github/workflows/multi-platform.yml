@@ -47,11 +47,11 @@ jobs:
           deps["dankmeme.argon"] = ">=2.0.0"
           open(p, "w", encoding="utf-8", newline="\n").write(json.dumps(d, indent="    ", ensure_ascii=False) + "\n")
 
-          # CMakeLists.txt: Argon is not on the index yet, so declare it as external and expose its headers
+          # CMakeLists.txt: Argon is not on the index yet, so declare it as external (exact version syntax) and expose its headers
           p = "CMakeLists.txt"
           s = open(p, encoding="utf-8").read()
           s = re.sub(r"setup_geode_mod\(\$\{PROJECT_NAME\}.*\)",
-                     "setup_geode_mod(${PROJECT_NAME} EXTERNALS geode.node-ids:1.7.1 dankmeme.argon:>=2.0.0)", s)
+                     "setup_geode_mod(${PROJECT_NAME} EXTERNALS geode.node-ids:1.7.1 dankmeme.argon:2.0.0)", s)
           s = s.replace("setup_geode_mod(",
                         "target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/argon-headers)\n\nsetup_geode_mod(", 1)
           open(p, "w", encoding="utf-8", newline="\n").write(s)
