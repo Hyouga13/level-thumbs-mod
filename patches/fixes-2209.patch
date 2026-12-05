@@ -1,0 +1,95 @@
+diff --git a/src/layers/ConfirmAlertLayer.hpp b/src/layers/ConfirmAlertLayer.hpp
+index 84dff81..df8b9dd 100644
+--- a/src/layers/ConfirmAlertLayer.hpp
++++ b/src/layers/ConfirmAlertLayer.hpp
+@@ -49,7 +49,7 @@ class ConfirmAlertLayer : public CCLayerColor {
+     }
+ 
+     bool init(
+-        char const* title, gd::string caption,
++        char const* title, std::string caption,
+         char const* button1, char const* button2,
+         float width, bool border,
+         float height
+@@ -262,14 +262,14 @@ public:
+     CCNode* m_scene = nullptr;
+ 
+     static ConfirmAlertLayer* create(
+-        geode::Function<void(bool)> callback, char const* title, gd::string caption, char const* button1,
++        geode::Function<void(bool)> callback, char const* title, std::string caption, char const* button1,
+         char const* button2
+     ) {
+         return create(std::move(callback), title, std::move(caption), button1, button2, 350.0, false, 0.0);
+     }
+ 
+     static ConfirmAlertLayer* create(
+-        geode::Function<void(bool)> callback, char const* title, gd::string caption, char const* button1,
++        geode::Function<void(bool)> callback, char const* title, std::string caption, char const* button1,
+         char const* button2, float width
+     ) {
+         return create(std::move(callback), title, std::move(caption), button1, button2, width, false, 0.0);
+@@ -283,7 +283,7 @@ public:
+     }
+ 
+     static ConfirmAlertLayer* create(
+-        geode::Function<void(bool)> callback, char const* title, gd::string caption, char const* button1,
++        geode::Function<void(bool)> callback, char const* title, std::string caption, char const* button1,
+         char const* button2, float width, bool border, float height, bool scrollable = false, std::string filePath = ""
+     ) {
+         auto ret = new ConfirmAlertLayer();
+diff --git a/src/layers/ThumbnailPopup.cpp b/src/layers/ThumbnailPopup.cpp
+index 51b6a4e..44ec59b 100644
+--- a/src/layers/ThumbnailPopup.cpp
++++ b/src/layers/ThumbnailPopup.cpp
+@@ -707,9 +707,9 @@ void ThumbnailPopup::ccTouchEnded(CCTouch* pTouch, CCEvent* event){
+     //geode::log::info("ended");
+ }
+ 
+-void ThumbnailPopup::scrollWheel(float y, float x) {
++bool ThumbnailPopup::scrollWheel(float y, float x) {
+     CCNode* thumbnail = m_thumbnail;
+-    if (!thumbnail) return;
++    if (!thumbnail) return false;
+ 
+     constexpr float zoomSpeed = 0.01f;
+ 
+@@ -718,7 +718,7 @@ void ThumbnailPopup::scrollWheel(float y, float x) {
+     newScale = clip(newScale, 0.25f, 6.f);
+ 
+     if (std::abs(newScale - oldScale) < 0.0001f)
+-        return;
++        return false;
+ 
+     CCPoint mouseWorld = getMousePos();
+     CCPoint localBefore = thumbnail->convertToNodeSpace(mouseWorld);
+@@ -727,4 +727,6 @@ void ThumbnailPopup::scrollWheel(float y, float x) {
+     CCPoint worldAfter = thumbnail->convertToWorldSpace(localBefore);
+     CCPoint diff = mouseWorld - worldAfter;
+     thumbnail->setPosition(thumbnail->getPosition() + diff);
++
++    return true;
+ }
+diff --git a/src/layers/ThumbnailPopup.hpp b/src/layers/ThumbnailPopup.hpp
+index bee04ce..e79b687 100644
+--- a/src/layers/ThumbnailPopup.hpp
++++ b/src/layers/ThumbnailPopup.hpp
+@@ -55,7 +55,7 @@ protected:
+     void ccTouchMoved(cocos2d::CCTouch* pTouch, cocos2d::CCEvent* event) override;
+     void ccTouchEnded(cocos2d::CCTouch* pTouch, cocos2d::CCEvent* event) override;
+ 
+-    void scrollWheel(float y, float x) override;
++    bool scrollWheel(float y, float x) override;
+ 
+ public:
+     static ThumbnailPopup* create(int id, bool screenshotPreview = false);
+diff --git a/src/utils/EclipseCompat.hpp b/src/utils/EclipseCompat.hpp
+index cfeb057..852b487 100644
+--- a/src/utils/EclipseCompat.hpp
++++ b/src/utils/EclipseCompat.hpp
+@@ -1,5 +1,5 @@
+ #pragma once
+-#include <eclipse.eclipse-menu/include/config.hpp>
++#include <eclipse.eclipse-menu/config.hpp>
+ 
+ namespace compat {
+     struct EclipseToggler {
