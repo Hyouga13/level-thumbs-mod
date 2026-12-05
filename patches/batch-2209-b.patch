@@ -1,0 +1,165 @@
+diff --git a/src/hooks/PauseLayer.cpp b/src/hooks/PauseLayer.cpp
+index e5224f9..c940efe 100644
+--- a/src/hooks/PauseLayer.cpp
++++ b/src/hooks/PauseLayer.cpp
+@@ -10,7 +10,7 @@
+ #include "../utils/RenderTexture.hpp"
+ #include "../utils/SubmissionNotes.hpp"
+ 
+-#include <prevter.imageplus/include/api.hpp>
++#include <prevter.imageplus/api.hpp>
+ 
+ using namespace geode::prelude;
+ 
+diff --git a/src/layers/ConfirmAlertLayer.hpp b/src/layers/ConfirmAlertLayer.hpp
+index df8b9dd..7977d8f 100644
+--- a/src/layers/ConfirmAlertLayer.hpp
++++ b/src/layers/ConfirmAlertLayer.hpp
+@@ -5,6 +5,7 @@
+ #include "Geode/cocos/layers_scenes_transitions_nodes/CCLayer.h"
+ #include "Geode/cocos/menu_nodes/CCMenuItem.h"
+ #include "Geode/ui/MDTextArea.hpp"
++#include "Geode/ui/TextArea.hpp"
+ #include "Geode/utils/cocos.hpp"
+ #include "Geode/utils/file.hpp"
+ #include <Geode/Geode.hpp>
+@@ -60,7 +61,7 @@ class ConfirmAlertLayer : public CCLayerColor {
+         float checkboxMargin = 20;
+ 
+         // handle touch prio
+-        cocos2d::CCTouchDispatcher::get()->registerForcePrio(this, 2);
++        cocos2d::CCTouchDispatcher::get()->registerForcePrio(this, 2, 0);
+         //this->registerWithTouchDispatcher();
+ 
+         //this->setTouchPriority(-999);
+@@ -76,15 +77,13 @@ class ConfirmAlertLayer : public CCLayerColor {
+         m_mainLayer = cocos2d::CCLayer::create();
+         addChild(m_mainLayer);
+ 
+-        TextArea* textArea = nullptr;
++        SimpleTextArea* textArea = nullptr;
+         MDTextArea* markdownTextArea = nullptr;
+         if (!m_containsBorder) {
+             if (!m_scrollable) {
+-                textArea = TextArea::create(
+-                    std::move(caption), "chatFont.fnt", 1.0, width - 60.0f, CCPointMake(0.5, 0.5), 20.0, false
+-                );
++                textArea = SimpleTextArea::create(std::move(caption), "chatFont.fnt", 1.0f, width - 60.0f);
+                 m_mainLayer->addChild(textArea, 3);
+-                height = textArea->m_obRect.size.height + 120;
++                height = textArea->getContentSize().height + 120;
+                 height = std::max(height, 140.0f);
+             } else {
+                 auto fileop = file::readString(Mod::get()->getResourcesDir() / m_filePath.c_str());
+diff --git a/src/layers/ThumbnailPopup.cpp b/src/layers/ThumbnailPopup.cpp
+index e41376e..1d89b15 100644
+--- a/src/layers/ThumbnailPopup.cpp
++++ b/src/layers/ThumbnailPopup.cpp
+@@ -68,7 +68,7 @@ public:
+         m_mainLayer->addChildAtPosition(charCount, Anchor::Bottom, {120, 58});
+         m_charCountLabel = charCount;
+ 
+-        auto textInput = TextInput::createMultiline(250, "Enter submission note...");
++        auto textInput = TextInput::createMultiline({250.f, 60.f}, "Enter submission note...");
+         textInput->setCommonFilter(CommonFilter::Any);
+         textInput->setMaxCharCount(300);
+         textInput->setCallback([this](std::string const& value) {
+diff --git a/src/managers/AuthManager.cpp b/src/managers/AuthManager.cpp
+index 9cec1b4..f531e3b 100644
+--- a/src/managers/AuthManager.cpp
++++ b/src/managers/AuthManager.cpp
+@@ -5,6 +5,7 @@
+ #include <matjson.hpp>
+ #include <string>
+ #include <dankmeme.argon/argon.hpp>
++#include <asp/fs/std.hpp>
+ #include <Geode/modify/AccountHelpLayer.hpp>
+ #include <Geode/ui/Notification.hpp>
+ #include <Geode/utils/web.hpp>
+@@ -99,7 +100,7 @@ AuthManager::UploadFuture AuthManager::uploadThumbnail(std::filesystem::path fil
+ 
+     if (onProgress) onProgress("Uploading...");
+ 
+-    GEODE_CO_UNWRAP_INTO(auto readRes, file::readBinary(filename));
++    GEODE_CO_UNWRAP_INTO(auto readRes, file::readBinary(asp::fs::Path::fromStdPath(filename)));
+ 
+     auto res = co_await web::WebRequest()
+         .header("Authorization", fmt::format("Bearer {}", Mod::get()->getSavedValue<std::string>("token")))
+@@ -343,7 +344,7 @@ AuthManager::LoginFuture AuthManager::login() {
+         argon::overrideArgonServer(m_serverMetadata->argonBaseUrl);
+     }
+ 
+-    auto argonRes = co_await argon::startAuth(data.value());
++    auto argonRes = co_await argon::startAuth();
+     if (!argonRes) {
+         co_return Err(fmt::format("Argon auth error: {}", argonRes.unwrapErr()));
+     }
+diff --git a/src/managers/ThumbnailManager.cpp b/src/managers/ThumbnailManager.cpp
+index 9ca3c37..6578753 100644
+--- a/src/managers/ThumbnailManager.cpp
++++ b/src/managers/ThumbnailManager.cpp
+@@ -2,6 +2,7 @@
+ #include "SettingsManager.hpp"
+ 
+ #include <asp/fs.hpp>
++#include <asp/fs/std.hpp>
+ #include <Geode/utils/web.hpp>
+ // #define DISABLE_FILE_CACHING 1
+ 
+@@ -29,7 +30,7 @@ ThumbnailManager::ThumbnailManager() {
+         auto quality = static_cast<Quality>(qualityInt);
+         GEODE_UNWRAP_INTO(uint64_t timestamp, val["lastAccess"].asInt());
+ 
+-        if (!asp::fs::exists(getThumbnailPath(host, levelID, quality))) {
++        if (!asp::fs::exists(asp::fs::Path::fromStdPath(getThumbnailPath(host, levelID, quality)))) {
+             return Err("Cached file does not exist");
+         }
+ 
+@@ -57,7 +58,7 @@ ThumbnailManager::ThumbnailManager() {
+ 
+     // remove stray files
+     std::error_code ec;
+-    for (auto const& dir : std::filesystem::directory_iterator(Mod::get()->getSaveDir() / "cache", ec)) {
++    for (auto const& dir : std::filesystem::directory_iterator(Mod::get()->getSaveDir().toStdPath() / "cache", ec)) {
+         for (auto const& f : std::filesystem::directory_iterator(dir, ec)) {
+             bool referenced = std::ranges::any_of(m_fileCache,
+                 [&](auto const& kv) {
+@@ -172,7 +173,7 @@ ThumbnailManager::FetchFuture ThumbnailManager::fetchThumbnail(int32_t levelID,
+             #ifndef DISABLE_FILE_CACHING
+             if (Settings::thumbnailFileCacheLimit() != 0) {
+                 auto path = getThumbnailPath(levelID, quality);
+-                auto writeRes = file::writeBinary(path, data);
++                auto writeRes = file::writeBinary(asp::fs::Path::fromStdPath(path), data);
+                 if (!writeRes) {
+                     log::warn("Failed to write thumbnail {} to disk cache: {}", path, writeRes.unwrapErr());
+                 } else {
+@@ -254,7 +255,7 @@ std::filesystem::path ThumbnailManager::getThumbnailPath(int32_t levelID, Qualit
+ }
+ 
+ std::filesystem::path ThumbnailManager::getThumbnailPath(std::string_view api, int32_t levelID, Quality quality) {
+-    return Mod::get()->getSaveDir()
++    return Mod::get()->getSaveDir().toStdPath()
+          / "cache"
+          / fmt::to_string(std::hash<std::string_view>{}(api))
+          / fmt::format("{}-{}.webp", levelID, quality);
+@@ -263,9 +264,9 @@ std::filesystem::path ThumbnailManager::getThumbnailPath(std::string_view api, i
+ std::filesystem::path const& ThumbnailManager::getCacheDirectory() {
+     static std::filesystem::path path = (
+         listenForSettingChanges<std::string>("level-thumbnails-api", [](std::string val) {
+-            path = Mod::get()->getSaveDir() / "cache" / fmt::to_string(std::hash<std::string_view>{}(val));
++            path = Mod::get()->getSaveDir().toStdPath() / "cache" / fmt::to_string(std::hash<std::string_view>{}(val));
+         }),
+-        Mod::get()->getSaveDir() / "cache" / fmt::to_string(std::hash<std::string_view>{}(Settings::thumbnailAPIBaseURL()))
++        Mod::get()->getSaveDir().toStdPath() / "cache" / fmt::to_string(std::hash<std::string_view>{}(Settings::thumbnailAPIBaseURL()))
+     );
+ 
+     std::error_code ec;
+@@ -321,7 +322,7 @@ ThumbnailManager::ThumbnailKey ThumbnailManager::getThumbnailKey(int32_t levelID
+ 
+ Result<CCImage*> ThumbnailManager::readImageFromFile(int32_t levelID, Quality quality) {
+     auto path = getThumbnailPath(levelID, quality);
+-    auto res = file::readBinary(path);
++    auto res = file::readBinary(asp::fs::Path::fromStdPath(path));
+     if (!res) {
+         // delete the corrupted file from cache
+         log::warn("Failed to read cached thumbnail '{}': {}", path, res.unwrapErr());
