@@ -1,0 +1,88 @@
+diff --git a/src/hooks/PauseLayer.cpp b/src/hooks/PauseLayer.cpp
+index c940efe..8c8982d 100644
+--- a/src/hooks/PauseLayer.cpp
++++ b/src/hooks/PauseLayer.cpp
+@@ -25,8 +25,8 @@ class $modify(LTPlayLayer, PlayLayer) {
+         (void) self.setHookPriority("PlayLayer::destroyPlayer", -0x600000);
+     }
+ 
+-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
+-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) {
++    bool init(GJGameLevel* level, bool dontCreateObjects) {
++        if (!PlayLayer::init(level, dontCreateObjects)) {
+             return false;
+         }
+ 
+@@ -317,14 +317,15 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
+         // hide practice checkpoints
+         std::vector<HideGameObject> hideGameObjects;
+         if (playLayer->m_isPracticeMode) {
+-            if (auto current = playLayer->m_currentCheckpoint) {
+-                if (auto obj = current->m_physicalCheckpointObject) {
++            auto currentCheckpoint = playLayer->getLastCheckpoint();
++            if (currentCheckpoint) {
++                if (auto obj = currentCheckpoint->m_physicalCheckpointObject) {
+                     hideGameObjects.emplace_back(obj);
+                 }
+             }
+ 
+             for (auto checkpoint : playLayer->m_checkpointArray->asExt<CheckpointObject*>()) {
+-                if (checkpoint == playLayer->m_currentCheckpoint) continue;
++                if (checkpoint == currentCheckpoint) continue;
+                 if (auto obj = checkpoint->m_physicalCheckpointObject) {
+                     hideGameObjects.emplace_back(obj);
+                 }
+@@ -505,7 +506,7 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
+             return;
+         }
+ 
+-        ThumbnailPopup::create(levelID, string::pathToString(saveDir), notes::buildSubmissionNote())->show();
++        ThumbnailPopup::create(levelID, saveDir.string(), notes::buildSubmissionNote())->show();
+     }
+ 
+     static void GLScalef(float x, float y, float z) {
+diff --git a/src/managers/ThumbnailManager.cpp b/src/managers/ThumbnailManager.cpp
+index 6578753..f760058 100644
+--- a/src/managers/ThumbnailManager.cpp
++++ b/src/managers/ThumbnailManager.cpp
+@@ -8,6 +8,10 @@
+ 
+ using namespace geode::prelude;
+ 
++static std::filesystem::path saveDirStd() {
++    return Mod::get()->getSaveDir().toStdPath().unwrapOr(std::filesystem::path{});
++}
++
+ std::string_view format_as(ThumbnailManager::Quality quality) {
+     switch (quality) {
+         case ThumbnailManager::Quality::Small: return "small";
+@@ -58,7 +62,7 @@ ThumbnailManager::ThumbnailManager() {
+ 
+     // remove stray files
+     std::error_code ec;
+-    for (auto const& dir : std::filesystem::directory_iterator(Mod::get()->getSaveDir().toStdPath() / "cache", ec)) {
++    for (auto const& dir : std::filesystem::directory_iterator(saveDirStd() / "cache", ec)) {
+         for (auto const& f : std::filesystem::directory_iterator(dir, ec)) {
+             bool referenced = std::ranges::any_of(m_fileCache,
+                 [&](auto const& kv) {
+@@ -255,7 +259,7 @@ std::filesystem::path ThumbnailManager::getThumbnailPath(int32_t levelID, Qualit
+ }
+ 
+ std::filesystem::path ThumbnailManager::getThumbnailPath(std::string_view api, int32_t levelID, Quality quality) {
+-    return Mod::get()->getSaveDir().toStdPath()
++    return saveDirStd()
+          / "cache"
+          / fmt::to_string(std::hash<std::string_view>{}(api))
+          / fmt::format("{}-{}.webp", levelID, quality);
+@@ -264,9 +268,9 @@ std::filesystem::path ThumbnailManager::getThumbnailPath(std::string_view api, i
+ std::filesystem::path const& ThumbnailManager::getCacheDirectory() {
+     static std::filesystem::path path = (
+         listenForSettingChanges<std::string>("level-thumbnails-api", [](std::string val) {
+-            path = Mod::get()->getSaveDir().toStdPath() / "cache" / fmt::to_string(std::hash<std::string_view>{}(val));
++            path = saveDirStd() / "cache" / fmt::to_string(std::hash<std::string_view>{}(val));
+         }),
+-        Mod::get()->getSaveDir().toStdPath() / "cache" / fmt::to_string(std::hash<std::string_view>{}(Settings::thumbnailAPIBaseURL()))
++        saveDirStd() / "cache" / fmt::to_string(std::hash<std::string_view>{}(Settings::thumbnailAPIBaseURL()))
+     );
+ 
+     std::error_code ec;
