@@ -27,6 +27,37 @@ jobs:
       - name: Apply Argon v2 migration
         run: git apply patches/argon-v2.patch
 
+      - name: Fetch Argon v2 headers
+        run: |
+          git clone --depth 1 --branch v2.0.0-beta.1 https://github.com/GlobedGD/argon.git argon-src
+          mkdir -p argon-headers
+          cp -r argon-src/include argon-headers/dankmeme.argon
+
+      - name: Update dependencies
+        run: |
+          python3 - <<'EOF'
+          import json, collections, re
+
+          # mod.json: bump index dependencies to the versions resolved in the last build
+          p = "mod.json"
+          d = json.loads(open(p, encoding="utf-8-sig").read(), object_pairs_hook=collections.OrderedDict)
+          deps = d["dependencies"]
+          deps["prevter.imageplus"] = ">=1.2.3"
+          deps["eclipse.eclipse-menu"]["version"] = ">=1.10.2"
+          deps["dankmeme.argon"] = ">=2.0.0"
+          open(p, "w", encoding="utf-8", newline="\n").write(json.dumps(d, indent="    ", ensure_ascii=False) + "\n")
+
+          # CMakeLists.txt: Argon is not on the index yet, so declare it as external and expose its headers
+          p = "CMakeLists.txt"
+          s = open(p, encoding="utf-8").read()
+          s = re.sub(r"setup_geode_mod\(\$\{PROJECT_NAME\}.*\)",
+                     "setup_geode_mod(${PROJECT_NAME} EXTERNALS geode.node-ids:1.7.1 dankmeme.argon:>=2.0.0)", s)
+          s = s.replace("setup_geode_mod(",
+                        "target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/argon-headers)\n\nsetup_geode_mod(", 1)
+          open(p, "w", encoding="utf-8", newline="\n").write(s)
+          EOF
+          tail -6 CMakeLists.txt
+
       - name: Build the mod
         uses: geode-sdk/build-geode-mod@main
         with:
