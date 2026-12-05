@@ -39,41 +39,48 @@ jobs:
       - name: Apply Geode 6 API migration (batch C)
         run: git apply patches/batch-2209-c.patch
 
-      - name: Fetch Argon v2 headers
+      # Argon v2 is compiled INTO the mod (its .cpp files are self-contained; it only needs glaze)
+      - name: Vendor Argon v2 sources
         run: |
           git clone --depth 1 --branch v2.0.0-beta.1 https://github.com/GlobedGD/argon.git argon-src
-          mkdir -p argon-headers
+          mkdir -p src/argon argon-headers
+          cp -r argon-src/src/* src/argon/
           cp -r argon-src/include argon-headers/dankmeme.argon
+          cp -r argon-src/include argon-headers/argon-include
 
-      - name: Update dependencies and link settings
+      - name: Update mod.json and CMake for vendored Argon
         run: |
           python3 - <<'EOF'
           import json, collections, re
 
-          # mod.json: bump index dependencies to the versions resolved in the last build.
-          # Argon v2 is a prerelease (2.0.0-beta.1), which is LOWER than 2.0.0, so the constraint must allow it.
+          # mod.json: Argon is no longer a runtime dependency, it lives inside this mod now
           p = "mod.json"
           d = json.loads(open(p, encoding="utf-8-sig").read(), object_pairs_hook=collections.OrderedDict)
           deps = d["dependencies"]
           deps["prevter.imageplus"] = ">=1.2.3"
           deps["eclipse.eclipse-menu"]["version"] = ">=1.10.2"
-          deps["dankmeme.argon"] = ">=2.0.0-beta.1"
+          deps.pop("dankmeme.argon", None)
           open(p, "w", encoding="utf-8", newline="\n").write(json.dumps(d, indent="    ", ensure_ascii=False) + "\n")
 
-          # CMakeLists.txt:
-          #  - Argon is not on the index yet, so declare it as external (exact version syntax) and expose its headers
-          #  - Argon's functions are provided at runtime by the Argon mod, not linked here, so allow them to stay unresolved
           p = "CMakeLists.txt"
           s = open(p, encoding="utf-8").read()
           s = re.sub(r"setup_geode_mod\(\$\{PROJECT_NAME\}.*\)",
-                     "setup_geode_mod(${PROJECT_NAME} EXTERNALS geode.node-ids:1.7.1 dankmeme.argon:2.0.0-beta.1)", s)
-          s = s.replace("setup_geode_mod(",
-                        "target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/argon-headers)\n"
-                        "target_link_options(${PROJECT_NAME} PRIVATE -Wl,--unresolved-symbols=ignore-all)\n\n"
-                        "setup_geode_mod(", 1)
+                     "setup_geode_mod(${PROJECT_NAME} EXTERNALS geode.node-ids:1.7.1)", s)
+          extra = (
+              "# Vendored Argon v2 (compiled into this mod)\n"
+              "CPMAddPackage(\"gh:stephenberry/glaze@8.0.0\")\n"
+              "target_link_libraries(${PROJECT_NAME} glaze::glaze)\n"
+              "target_include_directories(${PROJECT_NAME} PRIVATE\n"
+              "    ${CMAKE_CURRENT_SOURCE_DIR}/argon-headers\n"
+              "    ${CMAKE_CURRENT_SOURCE_DIR}/argon-headers/argon-include\n"
+              ")\n"
+              "file(GLOB ARGON_C_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/argon/external/*.c)\n"
+              "target_sources(${PROJECT_NAME} PRIVATE ${ARGON_C_SOURCES})\n\n"
+          )
+          s = s.replace("setup_geode_mod(", extra + "setup_geode_mod(", 1)
           open(p, "w", encoding="utf-8", newline="\n").write(s)
           EOF
-          tail -8 CMakeLists.txt
+          tail -14 CMakeLists.txt
 
       - name: Build the mod
         uses: geode-sdk/build-geode-mod@main
