@@ -27,6 +27,9 @@ jobs:
       - name: Apply Argon v2 migration
         run: git apply patches/argon-v2.patch
 
+      - name: Apply GD 2.2091 fixes
+        run: git apply patches/fixes-2209.patch
+
       - name: Fetch Argon v2 headers
         run: |
           git clone --depth 1 --branch v2.0.0-beta.1 https://github.com/GlobedGD/argon.git argon-src
